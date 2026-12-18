@@ -1,5 +1,6 @@
 - SCRIPTS IN LAVORAZIONE contiene tutti gli scripts con idee brainstormate, in diverse versioni... Se servono spunti o codici passati da ripescare :)
 - Ho lasciato i tre scripts singoli di ciascuno di voi, con le modifiche apportate da ciascuno
+- In DISCORSI E IDEE trovate il Google doc che vi mostravo in call, e il nostro doc what-to-say della work in progress presentation
 - Debernardi et al 2020 data è il nostro dataset in csv
 
 # FUTURE WORKS:
