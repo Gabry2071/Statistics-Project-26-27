@@ -364,7 +364,7 @@ legend("topleft",
        cex = 1.2,
        text.col = "blue")
 
-###  BOXPLOTS ###
+####  BOXPLOTS ####
 
 boxplot(LYVE1_Norm ~ diagnosis, data=dataset, col = c('#50C878', '#B284BE', '#FE0000'), ylab= 'LYVE1 expression')
 legend("bottomright", legend = c("Control", "Benign", "Malignant"), fill = c('#50C878', '#B284BE', '#FE0000'), bty='n')
@@ -377,116 +377,7 @@ legend("bottomright", legend = c("Control", "Benign", "Malignant"), fill = c('#5
 
 dev.off()
 
-#### INFERENTIAL STATS ####
 
-
-
-############   LINEAR REGRESSION   ############
-#la prossima come idea per matrice di scatterplot con regressione lineare
-#la metto tutta come commento per ora (file esempio caricato come )
-
-# pairs(dataset[dataset$diagnosis == 1,
-#               c("LYVE1_Norm", "REG1B_Norm", "TFF1_Norm")],
-#       panel = function(x, y, ...) {
-#         points(x, y)
-#         
-#         # Calcolo della regressione lineare
-#         modello = lm(y ~ x)
-#         
-#         # Disegno della retta
-#         abline(modello, col = "red")
-#         
-#         # Intercetta e pendenza
-#         a = coef(modello)[1]
-#         b = coef(modello)[2]
-#         
-#         # Equazione con 6 cifre significative
-#         legend("topright",
-#                legend = sprintf("y = %.6g %+.6g x", a, b),
-#                bty = "o", cex = 0.9)
-#       },
-#       main = "CONTROL")
-
-
-
-########## NULL HYPOTHESIS ##########
-# We used the t-test, a statistic test used to visualize if there is a significant difference between the mean of two groups
-
-# T-TEST FOR LYVE1
-# No Cancer vs Benign
-t.test(LYVE1_1, LYVE1_2)
-
-# No Cancer vs PDAC
-t.test(LYVE1_1, LYVE1_3)
-
-# Benign vs PDAC
-t.test(LYVE1_2, LYVE1_3)
-
-
-# T-TEST FOR REG1B
-# No Cancer vs Benign
-t.test(reg1b_1, reg1b_2)
-
-# No Cancer vs PDAC
-t.test(reg1b_1, reg1b_3)
-
-# Benign vs PDAC
-t.test(reg1b_2, reg1b_3)
-
-
-# T-TEST FOR TFF1
-# No Cancer vs Benign
-t.test(TFF1_1, TFF1_2)
-
-# No Cancer vs PDAC
-t.test(TFF1_1, TFF1_3)
-
-# Benign vs PDAC
-t.test(TFF1_2, TFF1_3)
-
-
-##### P-VALUE CORRECTION #####
-# Correggere i p-value. Se utilizzi sempre 0.05 come soglia, aumenta la probabilità di ottenere falsi positivi.
-
-# Collect all 9 p-values
-p_values <- c(
-     
-  # LYVE1
-  t.test(LYVE1_1, LYVE1_2)$p.value,
-  t.test(LYVE1_1, LYVE1_3)$p.value,
-  t.test(LYVE1_2, LYVE1_3)$p.value,
-     
-  # REG1B
-  t.test(reg1b_1, reg1b_2)$p.value,
-  t.test(reg1b_1, reg1b_3)$p.value,
-  t.test(reg1b_2, reg1b_3)$p.value,
-  
-  # TFF1
-  t.test(TFF1_1, TFF1_2)$p.value,
-  t.test(TFF1_1, TFF1_3)$p.value,
-  t.test(TFF1_2, TFF1_3)$p.value
-)
-
-# Apply Holm correction to correct p-value. 
-# Holm correction is used to correct the p-value when more statistic test are made at once because doing 9 tests, without correction, increases the possibility of a false positive
-# Holm correction orders p-value from smallest to biggest and applies a threshold progressively less restrictive
-
-p_adjusted <- p.adjust(p_values, method = "holm")
-
-# Display results
-results <- data.frame(
-  Biomarker = rep(c("LYVE1", "REG1B", "TFF1"), each = 3),
-  Comparison = rep(c(
-    "No Cancer vs Benign",
-    "No Cancer vs PDAC",
-    "Benign vs PDAC"
-  ), 3),
-  Original_p = p_values,
-  Adjusted_p = p_adjusted
-)
-
-
-### PARTE SU FOLDGCHANGE CON GRAFICO E HEATMAP ###
 #### Calcolo Fold Change log2FC per LYVE1 #####
 LYVE1_1_log2 = log2((dataset$LYVE1 / dataset$creatinine))[dataset$diagnosis == 1]
 LYVE1_2_log2 = log2((dataset$LYVE1 / dataset$creatinine))[dataset$diagnosis == 2]  
@@ -596,11 +487,257 @@ ggplot(dati_box, aes(x = Group, y = Log2_Value, fill = Group)) +
   )
 
 
+# # # ==============================================================================
+# # # 1. BOXPLOT E IDENTIFICAZIONE OUTLIER
+# # # ==============================================================================
+# Funzione che sostituisce con NA gli outlier trovati dal boxplot
+metti_na_outlier <- function(x) {
+  out <- boxplot.stats(x)$out
+  if (length(out) == 0) return(x)
+  ifelse(x %in% out, NA_real_, x)
+}
+# crea tabella per vedere il numero totale di biomarker trasformati in NA per singolo biomarker poer ogni diagnosi
+markers <- c("LYVE1_Norm", "REG1B_Norm", "TFF1_Norm")
+labels_diag <- c("Control", "Benign", "Malignant")
+
+tabella_outlier <- sapply(1:3, function(d) {
+  sapply(markers, function(m) {
+    vals <- dataset[[m]][dataset$diagnosis == d]
+    length(boxplot.stats(vals)$out)
+  })
+})
+
+colnames(tabella_outlier) <- labels_diag
+rownames(tabella_outlier) <- c("LYVE1", "REG1B", "TFF1")
+
+# Aggiunge i totali per biomarcatore, per diagnosi e il totale complessivo
+addmargins(tabella_outlier)
+
+# 1. Assegnazione alle singole variabili (con NA al posto degli outlier)
+LYVE1_1 <- metti_na_outlier(dataset$LYVE1_Norm[dataset$diagnosis == 1])
+LYVE1_2 <- metti_na_outlier(dataset$LYVE1_Norm[dataset$diagnosis == 2])
+LYVE1_3 <- metti_na_outlier(dataset$LYVE1_Norm[dataset$diagnosis == 3])
+
+reg1b_1 <- metti_na_outlier(dataset$REG1B_Norm[dataset$diagnosis == 1])
+reg1b_2 <- metti_na_outlier(dataset$REG1B_Norm[dataset$diagnosis == 2])
+reg1b_3 <- metti_na_outlier(dataset$REG1B_Norm[dataset$diagnosis == 3])
+
+TFF1_1  <- metti_na_outlier(dataset$TFF1_Norm[dataset$diagnosis == 1])
+TFF1_2  <- metti_na_outlier(dataset$TFF1_Norm[dataset$diagnosis == 2])
+TFF1_3  <- metti_na_outlier(dataset$TFF1_Norm[dataset$diagnosis == 3])
+
+# # # ==============================================================================
+# # # 2. HEATMAP POST RIMOAZIONE OUTLIERS
+# # # ==============================================================================
+# 2. Costruzione dei dataframe per le heatmap (tutti della stessa lunghezza!)
+sex_chr <- as.character(dataset$sex)
+sex_num <- ifelse(is.na(sex_chr), NA_real_,
+                  ifelse(sex_chr %in% c("M", "Male", "1"), 1, 0))
+
+df_Control <- data.frame(
+  Pannello = "1:Control",
+  LYVE1 = LYVE1_1,
+  REG1B = reg1b_1,
+  TFF1  = TFF1_1,
+  Age   = dataset$age[dataset$diagnosis == 1],
+  Sex   = sex_num[dataset$diagnosis == 1]
+)
+
+df_Benign <- data.frame(
+  Pannello = "2:Benign",
+  LYVE1 = LYVE1_2,
+  REG1B = reg1b_2,
+  TFF1  = TFF1_2,
+  Age   = dataset$age[dataset$diagnosis == 2],
+  Sex   = sex_num[dataset$diagnosis == 2]
+)
+
+df_Malignant <- data.frame(
+  Pannello = "3:Malignant",
+  LYVE1 = LYVE1_3,
+  REG1B = reg1b_3,
+  TFF1  = TFF1_3,
+  Age   = dataset$age[dataset$diagnosis == 3],
+  Sex   = sex_num[dataset$diagnosis == 3]
+)
+
+df_diagnosi <- bind_rows(df_Control, df_Benign, df_Malignant) %>%
+  mutate(Pannello = factor(Pannello, levels = c("1:Control", "2:Benign", "3:Malignant")))
+
+df_overall <- df_diagnosi %>% mutate(Pannello = "Overall (All)")
+
+df_tutti <- bind_rows(df_overall, df_diagnosi) %>%
+  mutate(Pannello = factor(Pannello, levels = c("Overall (All)", "1:Control", "2:Benign", "3:Malignant")))
+library(dplyr)
+library(ggplot2)
+
+# 1. Heatmap solo Biomarcatori (3x3) divisa nei 4 pannelli
+plot_biomarker_heatmap <- function(df_in, metodo = "pearson") {
+  vars <- c("LYVE1", "REG1B", "TFF1")
+  risultati <- list()
+  
+  for (pan in levels(df_in$Pannello)) {
+    sub_df <- df_in %>% filter(Pannello == pan)
+    
+    for (v1 in vars) {
+      for (v2 in vars) {
+        ok <- complete.cases(sub_df[[v1]], sub_df[[v2]])
+        if (sum(ok) >= 3) {
+          test <- cor.test(sub_df[[v1]][ok], sub_df[[v2]][ok], method = metodo, exact = FALSE)
+          r_val <- as.numeric(test$estimate)
+          p_val <- test$p.value
+        } else {
+          r_val <- NA_real_
+          p_val <- NA_real_
+        }
+        
+        sig <- ifelse(v1 == v2 || is.na(p_val), "",
+                      ifelse(p_val < 0.001, "***",
+                             ifelse(p_val < 0.01, "**",
+                                    ifelse(p_val < 0.05, "*", ""))))
+        
+        risultati[[length(risultati) + 1]] <- data.frame(
+          Pannello = pan,
+          Var1 = factor(v1, levels = vars),
+          Var2 = factor(v2, levels = rev(vars)),
+          r = r_val,
+          Label = ifelse(v1 == v2, "1.00",
+                         ifelse(is.na(r_val), "NA", paste0(sprintf("%.2f", r_val), sig)))
+        )
+      }
+    }
+  }
+  
+  tabella <- bind_rows(risultati)
+  nome_metodo <- ifelse(metodo == "pearson", "Pearson", "Spearman")
+  
+  ggplot(tabella, aes(x = Var1, y = Var2, fill = r)) +
+    geom_tile(color = "white", linewidth = 0.8) +
+    geom_text(aes(label = Label), size = 3.5, fontface = "bold", color = "black") +
+    facet_wrap(~ Pannello, nrow = 1) +
+    scale_fill_gradient2(low = "#2166AC", mid = "white", high = "#B2182B",
+                         midpoint = 0, limits = c(-1, 1), name = paste(nome_metodo, "r")) +
+    coord_fixed() +
+    labs(
+      title = paste(nome_metodo, "Biomarker Correlation: Overall vs Diagnostic Groups"),
+      subtitle = "* p < 0.05 , ** p < 0.01, *** p < 0.001",
+      x = "", y = ""
+    ) +
+    theme_minimal(base_size = 12) +
+    theme(
+      strip.text = element_text(face = "bold", size = 12),
+      axis.text.x = element_text(angle = 45, hjust = 1, face = "bold"),
+      axis.text.y = element_text(face = "bold"),
+      panel.grid = element_blank()
+    )
+}
+
+# 2. Heatmap separata: Biomarcatori vs Age e Sex nei 4 pannelli
+plot_demog_heatmap <- function(df_in, metodo = "pearson") {
+  bio_vars <- c("LYVE1", "REG1B", "TFF1")
+  dem_vars <- c("Age", "Sex")
+  risultati <- list()
+  
+  for (pan in levels(df_in$Pannello)) {
+    sub_df <- df_in %>% filter(Pannello == pan)
+    
+    for (d in dem_vars) {
+      for (b in bio_vars) {
+        ok <- complete.cases(sub_df[[d]], sub_df[[b]])
+        if (sum(ok) >= 3) {
+          test <- cor.test(sub_df[[d]][ok], sub_df[[b]][ok], method = metodo, exact = FALSE)
+          r_val <- as.numeric(test$estimate)
+          p_val <- test$p.value
+        } else {
+          r_val <- NA_real_
+          p_val <- NA_real_
+        }
+        
+        sig <- ifelse(is.na(p_val), "",
+                      ifelse(p_val < 0.001, "***",
+                             ifelse(p_val < 0.01, "**",
+                                    ifelse(p_val < 0.05, "*", ""))))
+        
+        risultati[[length(risultati) + 1]] <- data.frame(
+          Pannello = pan,
+          Demog = factor(d, levels = dem_vars),
+          Biomarker = factor(b, levels = rev(bio_vars)),
+          r = r_val,
+          Label = ifelse(is.na(r_val), "NA", paste0(sprintf("%.2f", r_val), sig))
+        )
+      }
+    }
+  }
+  
+  tabella <- bind_rows(risultati)
+  nome_metodo <- ifelse(metodo == "pearson", "Pearson", "Spearman")
+  
+  ggplot(tabella, aes(x = Demog, y = Biomarker, fill = r)) +
+    geom_tile(color = "white", linewidth = 0.8) +
+    geom_text(aes(label = Label), size = 3.5, fontface = "bold", color = "black") +
+    facet_wrap(~ Pannello, nrow = 1) +
+    scale_fill_gradient2(low = "#2166AC", mid = "white", high = "#B2182B",
+                         midpoint = 0, limits = c(-1, 1), name = paste(nome_metodo, "r")) +
+    coord_fixed() +
+    labs(
+      title = paste(nome_metodo, "Biomarkers vs Age & Sex per Diagnostic Group"),
+      subtitle = "Sex: 0 = Female, 1 = Male | * p < 0.05 , ** p < 0.01, *** p < 0.001",
+      x = "", y = ""
+    ) +
+    theme_minimal(base_size = 12) +
+    theme(
+      strip.text = element_text(face = "bold", size = 12),
+      axis.text.x = element_text(face = "bold"),
+      axis.text.y = element_text(face = "bold"),
+      panel.grid = element_blank()
+    )
+}
+
+# --- Generazione dei 4 grafici ---
+plot_biomarker_heatmap(df_tutti, metodo = "pearson")
+plot_demog_heatmap(df_tutti, metodo = "pearson")
+
+
+#### CREAZIONE DATASET CLEAN #### 
+
+dataset_quasiclean <- dataset
+
+dataset_quasiclean$LYVE1_Norm[dataset_quasiclean$diagnosis == 1] <- LYVE1_1
+dataset_quasiclean$LYVE1_Norm[dataset_quasiclean$diagnosis == 2] <- LYVE1_2
+dataset_quasiclean$LYVE1_Norm[dataset_quasiclean$diagnosis == 3] <- LYVE1_3
+
+dataset_quasiclean$REG1B_Norm[dataset_quasiclean$diagnosis == 1] <- reg1b_1
+dataset_quasiclean$REG1B_Norm[dataset_quasiclean$diagnosis == 2] <- reg1b_2
+dataset_quasiclean$REG1B_Norm[dataset_quasiclean$diagnosis == 3] <- reg1b_3
+
+dataset_quasiclean$TFF1_Norm[dataset_quasiclean$diagnosis == 1] <- TFF1_1
+dataset_quasiclean$TFF1_Norm[dataset_quasiclean$diagnosis == 2] <- TFF1_2
+dataset_quasiclean$TFF1_Norm[dataset_quasiclean$diagnosis == 3] <- TFF1_3
+
+vars_modello <- c("diagnosis", "age", "sex", "LYVE1_Norm", "REG1B_Norm", "TFF1_Norm")
+dataset_clean <- dataset_quasiclean[complete.cases(dataset_quasiclean[, vars_modello]), ]
+
+# Controllo rapido delle dimensioni e della distribuzione per diagnosi
+cat("Righe dataset originale:", nrow(dataset), "\n")
+cat("Righe dataset_clean (senza outlier/NA):", nrow(dataset_clean), "\n")
+
+table(dataset_clean$diagnosis)
+
+dataset_clean <- dataset_clean[, c("diagnosis", "age", "sex", "LYVE1_Norm", "REG1B_Norm", "TFF1_Norm")]
 
 
 
 
-#### HEATMAP ####
+
+
+
+
+
+
+
+
+
+#### HEATMAP VECCHIA ####
 #Heatmaps  biomarker divisi per le tre diagnosi Control,Benign,Malignant conisderando anche una cor fra età,sesso e diagnosi
 # ho rimesso qui le library da chiamare solo per sicurezza nell'esecuzione del codice (si posson commentare out)
 #library(dplyr)
@@ -823,6 +960,118 @@ ggplot(tabella_pearson, aes(x = Var1, y = Var2, fill = r)) +
 #     strip.text = element_text(face = "bold", size = 13),
 #     axis.text.x = element_text(angle = 20, hjust = 1, face = "bold")
 #   )
+
+
+
+
+
+
+
+############   LINEAR REGRESSION   ############
+#la prossima come idea per matrice di scatterplot con regressione lineare
+#la metto tutta come commento per ora (file esempio caricato come )
+
+# pairs(dataset[dataset$diagnosis == 1,
+#               c("LYVE1_Norm", "REG1B_Norm", "TFF1_Norm")],
+#       panel = function(x, y, ...) {
+#         points(x, y)
+#         
+#         # Calcolo della regressione lineare
+#         modello = lm(y ~ x)
+#         
+#         # Disegno della retta
+#         abline(modello, col = "red")
+#         
+#         # Intercetta e pendenza
+#         a = coef(modello)[1]
+#         b = coef(modello)[2]
+#         
+#         # Equazione con 6 cifre significative
+#         legend("topright",
+#                legend = sprintf("y = %.6g %+.6g x", a, b),
+#                bty = "o", cex = 0.9)
+#       },
+#       main = "CONTROL")
+
+
+
+########## NULL HYPOTHESIS ##########
+# We used the t-test, a statistic test used to visualize if there is a significant difference between the mean of two groups
+
+# T-TEST FOR LYVE1
+# No Cancer vs Benign
+t.test(LYVE1_1, LYVE1_2)
+
+# No Cancer vs PDAC
+t.test(LYVE1_1, LYVE1_3)
+
+# Benign vs PDAC
+t.test(LYVE1_2, LYVE1_3)
+
+
+# T-TEST FOR REG1B
+# No Cancer vs Benign
+t.test(reg1b_1, reg1b_2)
+
+# No Cancer vs PDAC
+t.test(reg1b_1, reg1b_3)
+
+# Benign vs PDAC
+t.test(reg1b_2, reg1b_3)
+
+
+# T-TEST FOR TFF1
+# No Cancer vs Benign
+t.test(TFF1_1, TFF1_2)
+
+# No Cancer vs PDAC
+t.test(TFF1_1, TFF1_3)
+
+# Benign vs PDAC
+t.test(TFF1_2, TFF1_3)
+
+
+##### P-VALUE CORRECTION #####
+# Correggere i p-value. Se utilizzi sempre 0.05 come soglia, aumenta la probabilità di ottenere falsi positivi.
+
+# Collect all 9 p-values
+p_values <- c(
+  
+  # LYVE1
+  t.test(LYVE1_1, LYVE1_2)$p.value,
+  t.test(LYVE1_1, LYVE1_3)$p.value,
+  t.test(LYVE1_2, LYVE1_3)$p.value,
+  
+  # REG1B
+  t.test(reg1b_1, reg1b_2)$p.value,
+  t.test(reg1b_1, reg1b_3)$p.value,
+  t.test(reg1b_2, reg1b_3)$p.value,
+  
+  # TFF1
+  t.test(TFF1_1, TFF1_2)$p.value,
+  t.test(TFF1_1, TFF1_3)$p.value,
+  t.test(TFF1_2, TFF1_3)$p.value
+)
+
+# Apply Holm correction to correct p-value. 
+# Holm correction is used to correct the p-value when more statistic test are made at once because doing 9 tests, without correction, increases the possibility of a false positive
+# Holm correction orders p-value from smallest to biggest and applies a threshold progressively less restrictive
+
+p_adjusted <- p.adjust(p_values, method = "holm")
+
+# Display results
+results <- data.frame(
+  Biomarker = rep(c("LYVE1", "REG1B", "TFF1"), each = 3),
+  Comparison = rep(c(
+    "No Cancer vs Benign",
+    "No Cancer vs PDAC",
+    "Benign vs PDAC"
+  ), 3),
+  Original_p = p_values,
+  Adjusted_p = p_adjusted
+)
+
+
 
 
 
