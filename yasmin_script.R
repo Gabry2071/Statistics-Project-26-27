@@ -17,28 +17,39 @@ options(scipen = 999)
 ###The following code should work anche per voi, basta che settate la vostra working directory come sopra :)
 
 #install.packages("readxl")
+#library(readxl)
+
 #install.packages("dplyr")
-#install.packages(c("dplyr", "tidyr", "ggplot2"))
-#install.packages("BiocManager")
-#BiocManager::install("EnhancedVolcano")
-#install.packages("ggplot")
+#install.packages("ggplot2")
 #install.packages("ggsignif")
 
 library(dplyr)
-library(tidyr)
+#library(tidyr)
 library(ggplot2)
 #library(EnhancedVolcano)
 library(ggsignif)
-dataset = read.csv("Debernardi et al 2020 data.csv") 
+
+dataset = read.csv("Debernardi et al 2020 data.csv", header=TRUE, row.names=1, check.names = FALSE)
 #this is the complete raw dataset
+
+#questo per eliminare la diagonale del plot (prima presentazione progetto)
+dataset <- dataset[-which(abs(dataset$TFF1 / (1000 * dataset$LYVE1) - 1) < 1e-5), ]
 
 ##important to state we are dealing with NUMBERS
 dataset$LYVE1 <- as.numeric(dataset$LYVE1)
 dataset$creatinine <- as.numeric(dataset$creatinine)
 dataset$REG1B <- as.numeric(dataset$REG1B)
 dataset$TFF1 <- as.numeric(dataset$TFF1)
-dataset$diagnosis <- as.factor(dataset$diagnosis)
 
+dataset$diagnosis <- factor(
+  dataset$diagnosis,
+  levels = c("1", "2", "3"),
+  #ordered = TRUE
+) #3 Control < Intermedio < Maligno
+
+dataset$sex <- as.factor(dataset$sex) #2 levels: F M
+
+#class(dataset$age) "integer"
 
 ##Creating columns for normalized values (and log transformed)
 dataset$LYVE1_Norm <- log(dataset$LYVE1 / dataset$creatinine)
@@ -46,11 +57,7 @@ dataset$REG1B_Norm <- log(dataset$REG1B / dataset$creatinine)
 dataset$TFF1_Norm <- log(dataset$TFF1 / dataset$creatinine)
 
 #check if there are NA values in the dataset (should be handled carefully)
-anyNA(dataset) #FALSE, (luckily) there are no NAs in the dataset
-
-dataset<-dataset[, -c(9, 14)]
-anyNA(dataset)
-
+#anyNA(dataset) #FALSE, (luckily) there are no NAs in the dataset
 
 
 #### EXPLORATIVE ANALYSIS ####
@@ -224,198 +231,79 @@ hist(TFF1_3, xlab = 'TFF1 expression', main = 'TFF1 MALIGNANT', col ='#FE0000')
 dev.off()
 
 
-#### SCATTERPLOTS, VARIANCE AND COVARIANCE PAIRWISE ####
-### CONTROL
-# LYVE1 vs REG1B
 
-cor1 = cor(LYVE1_1, reg1b_1) 
-cov(LYVE1_1, reg1b_1) 
+####  BOXPLOTS ####
 
-plot(LYVE1_1, reg1b_1, 
-     col = 'steelblue', pch = 19, 
-     xlab = "LYVE1", ylab = "REG1B", main = "Control")
+# boxplot(LYVE1_Norm ~ diagnosis, data=dataset, col = c('#50C878', '#B284BE', '#FE0000'), ylab= 'LYVE1 expression')
+# legend("bottomright", legend = c("Control", "Benign", "Malignant"), fill = c('#50C878', '#B284BE', '#FE0000'), bty='n')
+# 
+# boxplot(REG1B_Norm ~ diagnosis, data=dataset, col = c('#50C878', '#B284BE', '#FE0000'), ylab= 'REG1B expression')
+# legend("bottomright", legend = c("Control", "Benign", "Malignant"), fill = c('#50C878', '#B284BE', '#FE0000'), bty='n')
+# 
+# boxplot(TFF1_Norm ~ diagnosis, data=dataset, col = c('#50C878', '#B284BE', '#FE0000'), ylab= 'TFF1 expression')
+# legend("bottomright", legend = c("Control", "Benign", "Malignant"), fill = c('#50C878', '#B284BE', '#FE0000'), bty='n')
+# 
+# dev.off()
 
-text(x = par("usr")[2],  
-     y = par("usr")[3],  
-     labels = paste("Cor:", round(cor1, 3)),
-     adj = c(1, -0.5),   
-     cex = 1.2,
-     col = "blue")
+create_boxplot <- function(data, y_var) {
+  ggplot(data, aes(x = diagnosis, y = .data[[y_var]], fill = diagnosis)) +
+    geom_boxplot(outlier.shape = NA, alpha = 0.8) +
+    scale_fill_manual(values = c('#50C878', '#B284BE', '#FE0000')) +
+    labs(y = y_var, x = "Diagnosis") +
+    theme_classic() +
+    theme(legend.position = "none")
+}
 
+create_boxplot(dataset, "LYVE1_Norm")
 
-# LYVE1 vs TFF1
-plot(LYVE1_1, TFF1_1, col = '#FF1DCE', pch = 19,
-     xlab = "LYVE1", ylab = "TFF1",
-     main = "CONTROL")
-
-cor(LYVE1_1, TFF1_1)
-cov(LYVE1_1, TFF1_1) 
-
-text(x = 0,  
-     y = 0,  
-     labels = paste("Cor:", round(cor(LYVE1_1, TFF1_1), 3)),
-     adj = c(0, 0.5),   
-     cex = 1.2,
-     col = "blue")
-
-
-# REG1B vs TFF1
-plot(reg1b_1, TFF1_1, col = '#FF5800', pch=19,
-     xlab = "REG1B", ylab = "TFF1",
-     main = "CONTROL")
-
-cor(reg1b_1, TFF1_1)
-cov(reg1b_1, TFF1_1)
-
-text(x = 0,  
-     y = 0,  
-     labels = paste("Cor:", round(cor(reg1b_1, TFF1_1), 3)),
-     adj = c(3, 0.5),   
-     cex = 1.2,
-     col = "blue")
+create_boxplot(dataset, "TFF1_Norm")
+# ggplot(dataset, aes(x = diagnosis, y = LYVE1_Norm, fill = diagnosis)) +
+#   # geom_boxplot con outlier.shape = NA per nascondere i punti fuori dai baffi
+#   geom_boxplot(outlier.shape = NA, alpha = 0.8) +
+#   
+#   # I tuoi colori personalizzati per i gruppi
+#   scale_fill_manual(values = c('#50C878', '#B284BE', '#FE0000')) +
+#   
+#   # Etichetta asse Y come richiesto
+#   labs(y = "LYVE1 expression", x = "Diagnosis") +
+#   
+#   # Tema pulito
+#   theme_classic() +
+#   theme(legend.position = "none")
 
 
-#################### BENIGN
-# LYVE1 vs REG1B
-plot(LYVE1_2, reg1b_2, col ='steelblue', pch=19,
-     xlab = "LYVE1", ylab = "REG1B",
-     main = "BENIGN")
+####OUTLIERS COMUNI####
+# Funzione per trovare le righe considerate outliers per una specifica variabile Y
+trova_outliers_boxplot <- function(data, y_var, group_var) {
+  data %>%
+    group_by(.data[[group_var]]) %>%
+    filter(
+      .data[[y_var]] %in% boxplot.stats(.data[[y_var]])$out
+    )
+}
 
-cor(LYVE1_2, reg1b_2) 
-cov(LYVE1_2, reg1b_2) 
+trova_righe_con_indice <- function(data, y_var, group_var) {
+  data %>%
+    mutate(indice_riga = row_number()) %>%
+    group_by(.data[[group_var]]) %>%
+    filter(
+      .data[[y_var]] %in% boxplot.stats(.data[[y_var]])$out
+    )
+}
 
-text(x = 0,  
-     y = 0,  
-     labels = paste("Cor:", round(cor(LYVE1_2, reg1b_2), 3)),
-     adj = c(0, 1),   
-     cex = 1.2,
-     col = "blue")
+out_1 <- trova_righe_con_indice(dataset, "LYVE1_Norm", "diagnosis")
+out_2 <- trova_righe_con_indice(dataset, "REG1B_Norm", "diagnosis")
+out_3 <- trova_righe_con_indice(dataset, "TFF1_Norm", "diagnosis")
 
-# LYVE1 vs TFF1
-plot(LYVE1_2, TFF1_2, col = '#FF1DCE', pch = 19,
-     xlab = "LYVE1", ylab = "TFF1",
-     main = "BENIGN")
+# Supponendo che il tuo dataset abbia una colonna 'id_paziente', 
+# puoi vedere quali ID sono presenti in tutte e tre le liste di outliers:
+comuni_1_2 <- intersect(out_1$id_paziente, out_2$id_paziente)
+tutti_comuni <- intersect(comuni_1_2, out_3$id_paziente)
 
-cor(LYVE1_2, TFF1_2)
-cov(LYVE1_2, TFF1_2)
-
-text(x = 0,  
-     y = 0,  
-     labels = paste("Cor:", round(cor(LYVE1_2, TFF1_2), 3)),
-     adj = c(0, 1),   
-     cex = 1.2,
-     col = "blue")
-
-# REG1B vs TFF1
-plot(reg1b_2, TFF1_2, col = '#FF5800', pch=19,
-     xlab = "REG1B", ylab = "TFF1",
-     main = "BENIGN")
-
-cor(reg1b_2, TFF1_2)
-cov(reg1b_2, TFF1_2)
-
-text(x = 0,  
-     y = 0,  
-     labels = paste("Cor:", round(cor(reg1b_2, TFF1_2), 3)),
-     adj = c(0, 1),   
-     cex = 1.2,
-     col = "blue")
-
-
-############### MALIGNANT
-
-par(mfrow = c(1,3))
-
-# LYVE1 vs REG1B
-plot(LYVE1_3, reg1b_3, col ='steelblue', pch=19,
-     xlab = "LYVE1", ylab = "REG1B",
-     main = "MALIGNANT")
-
-cor(LYVE1_3, reg1b_3)
-cov(LYVE1_3, reg1b_3)
-
-legend("topleft",
-       legend = paste("Cor:", round(cor(LYVE1_3, reg1b_3), 3)),
-       bty = "n",
-       cex = 1.2,
-       text.col = "blue")
-
-# LYVE1 vs TFF1
-plot(LYVE1_3, TFF1_3, col = '#FF1DCE', pch = 19,
-     xlab = "LYVE1", ylab = "TFF1",
-     main = "MALIGNANT")
-
-cor(LYVE1_3, TFF1_3)
-cov(LYVE1_3, TFF1_3)
-
-legend("topleft",
-       legend = paste("Cor:", round(cor(LYVE1_3, TFF1_3), 3)),
-       bty = "n",
-       cex = 1.2,
-       text.col = "blue")
-
-# REG1B vs TFF1
-plot(reg1b_3, TFF1_3, col = '#FF5800', pch=19,
-     xlab = "REG1B", ylab = "TFF1",
-     main = "MALIGNANT")
-
-cor(reg1b_3, TFF1_3)
-cov(reg1b_3, TFF1_3)
-
-legend("topleft",
-       legend = paste("Cor:", round(cor(reg1b_3, TFF1_3), 3)),
-       bty = "n",
-       cex = 1.2,
-       text.col = "blue")
-
-###  BOXPLOTS ###
-
-boxplot(LYVE1_Norm ~ diagnosis, data=dataset, col = c('#50C878', '#B284BE', '#FE0000'), ylab= 'LYVE1 expression')
-legend("bottomright", legend = c("Control", "Benign", "Malignant"), fill = c('#50C878', '#B284BE', '#FE0000'), bty='n')
-
-boxplot(REG1B_Norm ~ diagnosis, data=dataset, col = c('#50C878', '#B284BE', '#FE0000'), ylab= 'REG1B expression')
-legend("bottomright", legend = c("Control", "Benign", "Malignant"), fill = c('#50C878', '#B284BE', '#FE0000'), bty='n')
-
-boxplot(TFF1_Norm ~ diagnosis, data=dataset, col = c('#50C878', '#B284BE', '#FE0000'), ylab= 'TFF1 expression')
-legend("bottomright", legend = c("Control", "Benign", "Malignant"), fill = c('#50C878', '#B284BE', '#FE0000'), bty='n')
-
-dev.off()
-
-
-#### INFERENTIAL STATS ####
-
-
-
-############   LINEAR REGRESSION   ############
-#la prossima come idea per matrice di scatterplot con regressione lineare
-#la metto tutta come commento per ora (file esempio caricato come )
-
-# pairs(dataset[dataset$diagnosis == 1,
-#               c("LYVE1_Norm", "REG1B_Norm", "TFF1_Norm")],
-#       panel = function(x, y, ...) {
-#         points(x, y)
-#         
-#         # Calcolo della regressione lineare
-#         modello = lm(y ~ x)
-#         
-#         # Disegno della retta
-#         abline(modello, col = "red")
-#         
-#         # Intercetta e pendenza
-#         a = coef(modello)[1]
-#         b = coef(modello)[2]
-#         
-#         # Equazione con 6 cifre significative
-#         legend("topright",
-#                legend = sprintf("y = %.6g %+.6g x", a, b),
-#                bty = "o", cex = 0.9)
-#       },
-#       main = "CONTROL")
-
-
+print(paste("Pazienti outliers in tutte e tre le variabili:", length(tutti_comuni)))
 
 ### PARTE SU FOLDGCHANGE CON GRAFICO E HEATMAP ###
-#### Calcolo Fold Change log2FC per LYVE1 #####
+### Calcolo Fold Change log2FC per LYVE1 ###
 LYVE1_1_log2 = log2((dataset$LYVE1 / dataset$creatinine))[dataset$diagnosis == 1]
 LYVE1_2_log2 = log2((dataset$LYVE1 / dataset$creatinine))[dataset$diagnosis == 2]  
 LYVE1_3_log2 = log2((dataset$LYVE1 / dataset$creatinine))[dataset$diagnosis == 3]
@@ -425,7 +313,7 @@ FC_LYVE1_2vs1 = mean(LYVE1_2_log2)-mean(LYVE1_1_log2)
 FC_LYVE1_3vs2 = mean(LYVE1_3_log2)-mean(LYVE1_2_log2)
 
 
-#### Calcolo Fold Change log2FC per REG1B ####
+### Calcolo Fold Change log2FC per REG1B ###
 REG1B_1_log2 = log2(dataset$REG1B / dataset$creatinine)[dataset$diagnosis == 1]
 REG1B_2_log2 = log2(dataset$REG1B / dataset$creatinine)[dataset$diagnosis == 2]  
 REG1B_3_log2 = log2(dataset$REG1B / dataset$creatinine)[dataset$diagnosis == 3]
@@ -434,7 +322,7 @@ FC_REG1B_3vs1 = mean(REG1B_3_log2)-mean(REG1B_1_log2)
 FC_REG1B_2vs1 = mean(REG1B_2_log2)-mean(REG1B_1_log2)
 FC_REG1B_3vs2 = mean(REG1B_3_log2)-mean(REG1B_2_log2)
 
-#### Calcolo Fold Change log2FC per TFF1 ####
+### Calcolo Fold Change log2FC per TFF1 ###
 TFF1_1_log2 = log2(dataset$TFF1 / dataset$creatinine)[dataset$diagnosis == 1]
 TFF1_2_log2 = log2(dataset$TFF1 / dataset$creatinine)[dataset$diagnosis == 2]  
 TFF1_3_log2 = log2(dataset$TFF1 / dataset$creatinine)[dataset$diagnosis == 3]
@@ -443,7 +331,7 @@ FC_TFF1_3vs1 = mean(TFF1_3_log2)-mean(TFF1_1_log2)
 FC_TFF1_2vs1 = mean(TFF1_2_log2)-mean(TFF1_1_log2)
 FC_TFF1_3vs2 = mean(TFF1_3_log2)-mean(TFF1_2_log2)
 
-#### BOXPLOT con FC####
+### BOXPLOT con FC###
 dati_box <- data.frame(
   Biomarker = c(
     rep("LYVE1", length(LYVE1_1_log2) + length(LYVE1_2_log2) + length(LYVE1_3_log2)),
@@ -522,11 +410,6 @@ ggplot(dati_box, aes(x = Group, y = Log2_Value, fill = Group)) +
     strip.text = element_text(face = "bold", size = 13),
     axis.text.x = element_text(angle = 20, hjust = 1, face = "bold")
   )
-
-
-
-
-
 
 #### HEATMAP ####
 #Heatmaps  biomarker divisi per le tre diagnosi Control,Benign,Malignant conisderando anche una cor fra età,sesso e diagnosi
@@ -644,569 +527,478 @@ ggplot(tabella_pearson, aes(x = Var1, y = Var2, fill = r)) +
 # gli asterischi sono la significatività del dato rapportato alla r e al numeor di pazienti
 
 
+#### SCATTERPLOTS, VARIANCE AND COVARIANCE PAIRWISE ####
+#colors=rep(NA, now(patients))
+#colors[SEX =='female']==pink
 
-### GRAFICI CHE VOLENDO ABBIAMO MA DOBBIAMO ANCORA DISCUTERE COSA FARNE ###
-####VULCAN PLOT####
-# dati_volcano <- data.frame(
-#   Biomarker = rep(c("LYVE1", "REG1B", "TFF1"), times = 3),
-#   Confronto = rep(c("3 vs 1 (PDAC vs Ctrl)", "2 vs 1 (Benigno vs Ctrl)", "3 vs 2 (PDAC vs Benigno)"), each = 3),
-#   Etichetta = c(
-#     "LYVE1 (3 vs 1)", "REG1B (3 vs 1)", "TFF1 (3 vs 1)",
-#     "LYVE1 (2 vs 1)", "REG1B (2 vs 1)", "TFF1 (2 vs 1)",
-#     "LYVE1 (3 vs 2)", "REG1B (3 vs 2)", "TFF1 (3 vs 2)"
-#   ),
-#   Log2FC = c(
-#     FC_LYVE1_3vs1, FC_REG1B_3vs1, FC_TFF1_3vs1,
-#     FC_LYVE1_2vs1, FC_REG1B_2vs1, FC_TFF1_2vs1,
-#     FC_LYVE1_3vs2, FC_REG1B_3vs2, FC_TFF1_3vs2
-#   ),
-#   pvalue = c(
-#     t.test(LYVE1_3_log2, LYVE1_1_log2)$p.value,
-#     t.test(REG1B_3_log2, REG1B_1_log2)$p.value,
-#     t.test(TFF1_3_log2,  TFF1_1_log2)$p.value,
-#     
-#     t.test(LYVE1_2_log2, LYVE1_1_log2)$p.value,
-#     t.test(REG1B_2_log2, REG1B_1_log2)$p.value,
-#     t.test(TFF1_2_log2,  TFF1_1_log2)$p.value,
-#     
-#     t.test(LYVE1_3_log2, LYVE1_2_log2)$p.value,
-#     t.test(REG1B_3_log2, REG1B_2_log2)$p.value,
-#     t.test(TFF1_3_log2,  TFF1_2_log2)$p.value
-#   )
-# )
-# 
-# 
-# EnhancedVolcano(
-#   dati_volcano,
-#   lab = dati_volcano$Etichetta,   # Etichette (es. "LYVE1 (3 vs 1)")
-#   x = "Log2FC",                   # Nome colonna asse X
-#   y = "pvalue",                   # Nome colonna asse Y (fa lui -log10 in automatico!)
-#   
-#   # Soglie di significatività (puoi modificarle a piacere)
-#   pCutoff = 0.05,                 # Soglia p-value (linea orizzontale)
-#   FCcutoff = 1.0,                 # Soglia |Log2FC| (linee verticali)
-#   
-#   # Estetica dei punti e delle etichette
-#   pointSize = 4.5,
-#   labSize = 4.0,
-#   drawConnectors = TRUE,          # Disegna le linee che collegano il punto all'etichetta
-#   widthConnectors = 0.5,
-#   max.overlaps = Inf,             # Forza la visualizzazione di tutte e 9 le etichette
-#   
-#   # Titoli e legende
-#   title = "Volcano Plot - Biomarker Urinari",
-#   subtitle = "Confronti tra Control (1), Benign (2) e Malignant (3)",
-#   caption = "Soglie: |Log2FC| > 1 e p-value < 0.05",
-#   legendPosition = "bottom",
-#   legendLabSize = 10,
-#   legendIconSize = 4.0
-# )
+#usa pairs per affiancare gli scatterplots
+which (sex %in% boxplottotaleoutliers)
 
-
-##### VIOLIN PLOT#####
-# # 1. Crea la tabella (data.frame) unendo i tuoi 9 vettori log2
-# dati_violin <- data.frame(
-#   Biomarker = c(
-#     rep("LYVE1", length(LYVE1_1_log2) + length(LYVE1_2_log2) + length(LYVE1_3_log2)),
-#     rep("REG1B", length(REG1B_1_log2) + length(REG1B_2_log2) + length(REG1B_3_log2)),
-#     rep("TFF1",  length(TFF1_1_log2)  + length(TFF1_2_log2)  + length(TFF1_3_log2))
-#   ),
-#   Gruppo = factor(
-#     c(
-#       rep("1: Control", length(LYVE1_1_log2)), rep("2: Benign", length(LYVE1_2_log2)), rep("3: PDAC", length(LYVE1_3_log2)),
-#       rep("1: Control", length(REG1B_1_log2)), rep("2: Benign", length(REG1B_2_log2)), rep("3: PDAC", length(REG1B_3_log2)),
-#       rep("1: Control", length(TFF1_1_log2)),  rep("2: Benign", length(TFF1_2_log2)),  rep("3: PDAC", length(TFF1_3_log2))
-#     ),
-#     levels = c("1: Control", "2: Benign", "3: Malignant")
-#   ),
-#   Valore_Log2 = c(
-#     LYVE1_1_log2, LYVE1_2_log2, LYVE1_3_log2,
-#     REG1B_1_log2, REG1B_2_log2, REG1B_3_log2,
-#     TFF1_1_log2,  TFF1_2_log2,  TFF1_3_log2
-#   )
-# )
-# 
-# # 2. Disegna il Violin Plot con Boxplot interno e punti dei pazienti
-# ggplot(dati_violin, aes(x = Gruppo, y = Valore_Log2, fill = Gruppo)) +
-#   geom_violin(trim = FALSE, alpha = 0.6, color = NA) +
-#   geom_boxplot(width = 0.15, fill = "white", outlier.shape = NA, alpha = 0.9) +
-#   geom_jitter(width = 0.12, size = 1, alpha = 0.35, color = "black") +
-#   facet_wrap(~ Biomarker, scales = "free_y") +
-#   scale_fill_manual(values = c("#4DBBD5", "#F39B7F", "#E64B35")) +
-#   labs(
-#     title = "Biomarkers distribution in the 3 groups",
-#     x = "",
-#     y = "LOG2FC"
-#   ) +
-#   theme_minimal(base_size = 12) +
-#   theme(
-#     legend.position = "none",
-#     strip.text = element_text(face = "bold", size = 13),
-#     axis.text.x = element_text(angle = 20, hjust = 1, face = "bold")
-#   )
-
-
-
-
-
-
-
-###### NULL HYPOTHESIS ######
-
-options(scipen = 999)
-
-library(dplyr)      # manipolazione dei dati (mutate, group_by, summarise...)
-library(tidyr)      # pivot_longer: da formato largo a formato lungo
-library(ggplot2)    # grafici
-library(ggsignif)   # bracket con p-value sopra i boxplot
-
-dataset <- read.csv("Debernardi et al 2020 data.csv")
-
-table(dataset$stage, dataset$diagnosis, useNA = "ifany")
-table(dataset$sex, useNA = "ifany")
-
-dataset$LYVE1 <- as.numeric(dataset$LYVE1)
-dataset$REG1B <- as.numeric(dataset$REG1B)
-dataset$TFF1 <- as.numeric(dataset$TFF1)
-dataset$creatinine <- as.numeric(dataset$creatinine)
-
-# Vettore con i nomi dei biomarcatori, usato nei cicli
-bio <- c("LYVE1", "REG1B", "TFF1")
-
-# Per ogni biomarcatore creo due colonne:
-#  *_Norm: log naturale del rapporto biomarcatore / creatinina (usata per i t-test, come nello script originale)
-#  *_log2: log2 del rapporto (usata per boxplot e fold change, come nello script)
-
-for (b in bio) {
-  dataset[[paste0(b, "_Norm")]] <- log(dataset[[b]] / dataset$creatinine)
-  dataset[[paste0(b, "_log2")]] <- log2(dataset[[b]] / dataset$creatinine)
+scatter_jitter_gg <- function(x_var, y_var, amount = 0.2) {
+  xlabel = deparse(substitute(x_var))
+  ylabel = deparse(substitute(y_var))
+  
+  df = data.frame(x_var, y_var)
+  
+  model <- lm(y_var ~ x_var)
+  LmEquation <- sprintf("y = %.3fx %+.3f", coef(model)[2], coef(model)[1])
+  Corr <- sprintf("Cor: %.3f", cor(x_var, y_var, use = "complete.obs"))
+  
+  
+  ggplot(df, aes(x = x_var, y = y_var)) +
+    #jittering points
+    geom_jitter(width = amount, height = amount, color='#9966CC', size=2.5, alpha=0.8) +
+    # Retta di regressione lineare (calcolata sui dati reali, non sui punti spostati)
+    geom_smooth(method = "lm", color ='#ED1B24', fill = '#FA8072', alpha = 0.25, level = 0.99, linewidth = 1.2) +
+    # Testo per equazione e correlazione in basso a sinistra
+    annotate("text", x = -4, y = 2, label = LmEquation, 
+             color = "red", size = 5, fontface = "bold") +
+    annotate("text", x = 0, y = -4, label = Corr,
+             hjust = -0.1, vjust = -0.8, color = "blue", size = 5, fontface = "bold") +
+    labs(x=xlabel, y=ylabel)+
+    theme_classic()
 }
 
-# Controllo NA: nel dataset originale non ce ne sono
-anyNA(dataset[, c(bio, "creatinine")])
+scatter_jitter_gg(LYVE1_1, reg1b_1)
 
-# Gruppi: per le sezioni 1 e 2 uso 3 gruppi (come nello script originale)
-#         per la sezione 3 uso i gruppi con lo stadio del PDAC
-dataset <- dataset %>%
-  mutate(
-    # Tre gruppi diagnostici
-    diagnosis_groups = factor(case_when(
-      diagnosis == 1 ~ "Control",
-      diagnosis == 2 ~ "Benign",
-      diagnosis == 3 ~ "PDAC"
-    ), levels = c("Control", "Benign", "PDAC")),
-    
-    # Gruppi con lo stadio del PDAC (sezione 3)
-    diagnosis_stages = factor(case_when(
-      diagnosis == 1 ~ "Control",
-      diagnosis == 2 ~ "Benign",
-      diagnosis == 3 ~ paste0("PDAC ", gsub("[AB]", "", stage))
-    ), levels = c("Control", "Benign", "PDAC I", "PDAC II", "PDAC III", "PDAC IV")),
-    
-    # Sesso leggibile (cambiare "M" se nel file la codifica è diversa)
-    Sex = factor(ifelse(sex %in% c("M", "Male"), "Men", "Women")),
-    
-    # Fasce di età (tre fasce semplici)
-    Age = cut(age, breaks = c(0, 60, 70, Inf),
-                     labels = c("<60", "60-70", ">70"))
-  )
+#cose che secondo me dovremmo considerare: 
+# quei punti jitterati fanno comunque un gruppo a sè, dovremmo forse analizzarli separatamente (for sure influiscono sulla correlazione)? Oppure aumentare il noise (se possibile)?
+# metterei l'equazione della retta di regressione nel grafico degli scatterplots
+# nella narrazione: rendere chiaro che questo è per vedere se una variabile può essere correlata all'altra, quindi potenzialmente se a livello clinico/industriale abbiamo solo bisogno di una delle due (ma we need a test, questa roba è feature selection in realtà, quindi teniamola in sospeso, dobbiamo capire come rephrasarla)
 
+# Jittering per rendere visibili i punti sovrapposti
+set.seed(123)
 
-##### REMOVE OUTLIERS #####
-# Regola dell'IQR di Tukey: un valore è outlier se cade fuori da
-#   [Q1 - 1.5 * IQR ; Q3 + 1.5 * IQR]
-# Ragionamento:
-#  - lavoro sulla scala log (*_Norm), dove i rapporti sono meno asimmetrici;
-#  - calcolo i quartili SEPARATAMENTE per ogni gruppo diagnostico, perché un valore
-#    alto è normale nei PDAC ma anomalo nei Control: confrontarlo con tutto il
-#    dataset lo segnalerebbe per errore.
-# Attenzione: nel PDAC i valori più alti possono essere proprio il segnale che
-# cerchiamo. Per questo c'è un interruttore: confrontate i risultati con e senza.
-
-RIMUOVI_OUTLIER <- TRUE   # impostare FALSE per usare tutti i campioni
-
-flag_outlier <- function(x) {
-  q   <- quantile(x, c(0.25, 0.75), na.rm = TRUE)
-  iqr <- q[2] - q[1]
-  x < q[1] - 1.5 * iqr | x > q[2] + 1.5 * iqr
+scatter_jitter <- function(x, y, ...) {
+  plot(jitter(x, amount = 0.2),
+       jitter(y, amount = 0.2), ...)
 }
 
-# Per ogni biomarcatore creo una colonna TRUE/FALSE "out_<biomarcatore>_Norm" calcolata dentro ciascun gruppo diagnostico
-dataset <- dataset %>%
-  group_by(diagnosis_groups) %>%
-  mutate(across(all_of(paste0(bio, "_Norm")), flag_outlier,
-                .names = "out_{.col}")) %>%
-  ungroup()
+### CONTROL
+## LYVE1 vs REG1B
 
-# Un campione viene escluso se è outlier in almeno un biomarcatore
-out_cols <- paste0("out_", paste0(bio, "_Norm"))
-dataset$outlier_any <- rowSums(dataset[, out_cols]) > 0
+cor1 = cor(LYVE1_1, reg1b_1) 
+cov(LYVE1_1, reg1b_1) 
 
-# Tabella di controllo: quanti outlier per gruppo e biomarcatore (da riportare nella relazione)
-outlier_report <- dataset %>%
-  group_by(diagnosis_groups) %>%
-  summarise(across(all_of(out_cols), sum), .groups = "drop")
-outlier_report
+scatter_jitter(LYVE1_1, reg1b_1, 
+               col = 'steelblue', pch = 19, 
+               xlab = "LYVE1", ylab = "REG1B", main = "CONTROL")
 
-cat("Campioni con almeno un outlier:", sum(dataset$outlier_any), "\n")
+text(x = par("usr")[2],  
+     y = par("usr")[3],  
+     labels = paste("Cor:", round(cor1, 3)),
+     adj = c(1, -0.5),   
+     cex = 1.2,
+     col = "blue")
 
-# Copia di sicurezza con tutti i campioni, utile per confronti con e senza outlier
-dataset_completo <- dataset
-
-if (RIMUOVI_OUTLIER) {
-  dataset <- dataset %>% filter(!outlier_any)
-}
-
-# Pulizia: tolgo le colonne di servizio
-dataset <- dataset %>% select(-all_of(out_cols), -outlier_any)
-
-cat("Campioni usati nelle analisi:", nrow(dataset), "\n")
-table(dataset$diagnosis_groups)   # numerosità per gruppo dopo la rimozione
+abline(lm(reg1b_1 ~ LYVE1_1), col = "red", lwd = 2)
 
 
-# TEST DELL'IPOTESI NULLA H0 SUI BOXPLOT CON FOLD CHANGE
-# H0: la media del biomarcatore è uguale in Control e PDAC
-# H1: la media è diversa (test bilaterale, come nello script originale)
-# Test: t-test di Welch, poi correzione Holm su 9 confronti
+## LYVE1 vs TFF1
+scatter_jitter(LYVE1_1, TFF1_1, col = '#FF1DCE', pch = 19,
+               xlab = "LYVE1", ylab = "TFF1",
+               main = "CONTROL")
 
-#t-test per tutte le coppie di gruppi, per ogni biomarcatore
-confronti <- data.frame(
-  A = c(1, 1, 2),
-  B = c(2, 3, 3),
-  Comparison = c("No Cancer vs Benign", "No Cancer vs PDAC", "Benign vs PDAC")
-)
+cor(LYVE1_1, TFF1_1)
+cov(LYVE1_1, TFF1_1) 
 
-results <- do.call(rbind, lapply(bio, function(b) {
-  x <- dataset[[paste0(b, "_Norm")]]
-  do.call(rbind, lapply(seq_len(nrow(confronti)), function(i) {
-    data.frame(
-      Biomarker  = b,
-      Comparison = confronti$Comparison[i],
-      Original_p = t.test(x[dataset$diagnosis == confronti$A[i]],
-                          x[dataset$diagnosis == confronti$B[i]])$p.value
-    )
+text(x = 0,  
+     y = 0,  
+     labels = paste("Cor:", round(cor(LYVE1_1, TFF1_1), 3)),
+     adj = c(0, 0.5),   
+     cex = 1.2,
+     col = "blue")
+
+abline(lm(TFF1_1 ~ LYVE1_1), col="red", lwd=2)
+
+## REG1B vs TFF1
+# qua il grafico meglio!!!
+scatter_jitter(reg1b_1, TFF1_1, col = '#FF5800', pch=19,
+               xlab = "REG1B", ylab = "TFF1",
+               main = "CONTROL")
+
+cor(reg1b_1, TFF1_1)
+cov(reg1b_1, TFF1_1)
+
+text(x = 0,  
+     y = 0,  
+     labels = paste("Cor:", round(cor(reg1b_1, TFF1_1), 3)),
+     adj = c(3, 0.5),   
+     cex = 1.2,
+     col = "blue")
+
+abline(lm(TFF1_1 ~ reg1b_1), col="red", lwd=2)
+
+#################### BENIGN
+# LYVE1 vs REG1B
+scatter_jitter(LYVE1_2, reg1b_2, col ='steelblue', pch=19,
+               xlab = "LYVE1", ylab = "REG1B",
+               main = "BENIGN")
+
+cor(LYVE1_2, reg1b_2) 
+cov(LYVE1_2, reg1b_2) 
+
+text(x = 0,  
+     y = 0,  
+     labels = paste("Cor:", round(cor(LYVE1_2, reg1b_2), 3)),
+     adj = c(0, 1),   
+     cex = 1.2,
+     col = "blue")
+
+abline(lm(reg1b_2 ~ LYVE1_2), col="red", lwd=2)
+
+# LYVE1 vs TFF1
+scatter_jitter(LYVE1_2, TFF1_2, col = '#FF1DCE', pch = 19,
+               xlab = "LYVE1", ylab = "TFF1",
+               main = "BENIGN")
+
+cor(LYVE1_2, TFF1_2)
+cov(LYVE1_2, TFF1_2)
+
+text(x = 0,  
+     y = 0,  
+     labels = paste("Cor:", round(cor(LYVE1_2, TFF1_2), 3)),
+     adj = c(0, 1),   
+     cex = 1.2,
+     col = "blue")
+
+abline(lm(TFF1_2 ~ LYVE1_2), col="red", lwd=2)
+
+# REG1B vs TFF1
+scatter_jitter(reg1b_2, TFF1_2, col = '#FF5800', pch=19,
+               xlab = "REG1B", ylab = "TFF1",
+               main = "BENIGN")
+
+cor(reg1b_2, TFF1_2)
+cov(reg1b_2, TFF1_2)
+
+text(x = 0,  
+     y = 0,  
+     labels = paste("Cor:", round(cor(reg1b_2, TFF1_2), 3)),
+     adj = c(0, 1),   
+     cex = 1.2,
+     col = "blue")
+
+abline(lm(TFF1_2 ~ reg1b_2), col="red", lwd=2)
+
+############### MALIGNANT
+
+#comando per metterli in 3: par(mfrow = c(1,3))
+
+# LYVE1 vs REG1B
+scatter_jitter(LYVE1_3, reg1b_3, col ='steelblue', pch=19,
+               xlab = "LYVE1", ylab = "REG1B",
+               main = "MALIGNANT")
+
+cor(LYVE1_3, reg1b_3)
+cov(LYVE1_3, reg1b_3)
+
+legend("topleft",
+       legend = paste("Cor:", round(cor(LYVE1_3, reg1b_3), 3)),
+       bty = "n",
+       cex = 1.2,
+       text.col = "blue")
+
+abline(lm(reg1b_3 ~ LYVE1_3), col="red", lwd=2)
+
+# LYVE1 vs TFF1
+scatter_jitter(LYVE1_3, TFF1_3, col = '#FF1DCE', pch = 19,
+               xlab = "LYVE1", ylab = "TFF1",
+               main = "MALIGNANT")
+
+cor(LYVE1_3, TFF1_3)
+cov(LYVE1_3, TFF1_3)
+
+legend("topleft",
+       legend = paste("Cor:", round(cor(LYVE1_3, TFF1_3), 3)),
+       bty = "n",
+       cex = 1.2,
+       text.col = "blue")
+
+abline(lm(TFF1_3 ~ LYVE1_3), col="red", lwd=2)
+
+# REG1B vs TFF1
+scatter_jitter(reg1b_3, TFF1_3, col = '#FF5800', pch=19,
+               xlab = "REG1B", ylab = "TFF1",
+               main = "MALIGNANT")
+
+cor(reg1b_3, TFF1_3)
+cov(reg1b_3, TFF1_3)
+
+legend("topleft",
+       legend = paste("Cor:", round(cor(reg1b_3, TFF1_3), 3)),
+       bty = "n",
+       cex = 1.2,
+       text.col = "blue")
+
+abline(lm(TFF1_3 ~ reg1b_3), col="red", lwd=2)
+
+
+#### INFERENTIAL STATS ####
+
+
+
+############   LINEAR REGRESSION   ############
+#la prossima come idea per matrice di scatterplot con regressione lineare
+#la metto tutta come commento per ora (file esempio caricato come )
+
+# pairs(dataset[dataset$diagnosis == 1,
+#               c("LYVE1_Norm", "REG1B_Norm", "TFF1_Norm")],
+#       panel = function(x, y, ...) {
+#         points(x, y)
+#         
+#         # Calcolo della regressione lineare
+#         modello = lm(y ~ x)
+#         
+#         # Disegno della retta
+#         abline(modello, col = "red")
+#         
+#         # Intercetta e pendenza
+#         a = coef(modello)[1]
+#         b = coef(modello)[2]
+#         
+#         # Equazione con 6 cifre significative
+#         legend("topright",
+#                legend = sprintf("y = %.6g %+.6g x", a, b),
+#                bty = "o", cex = 0.9)
+#       },
+#       main = "CONTROL")
+
+
+
+
+########## NULL HYPOTHESIS: confronti a coppie fra le medie ##########
+# Richiede la sezione "Importing the dataset" (dataset con diagnosis, age, sex e le colonne *_Norm)
+# Sostituisce il vecchio blocco t.test + Holm.
+install.packages(c("dplyr", "ggplot2", "sandwich", "lmtest", "emmeans"))  # una volta sola
+library(dplyr)
+library(ggplot2)
+
+biomarkers <- c("LYVE1", "REG1B", "TFF1")
+
+# Copia di lavoro: non modifichiamo "dataset", così il resto dello script resta uguale
+dat <- dataset
+dat$group <- factor(dat$diagnosis, levels = c("1", "2", "3"),
+                    labels = c("Control", "Benign", "PDAC"))
+
+# Le tre coppie: la differenza è sempre "secondo gruppo - primo gruppo"
+pairs_list <- list(c("Control", "Benign"), c("Control", "PDAC"), c("Benign", "PDAC"))
+pair_names <- sapply(pairs_list, function(p) paste(p[2], "-", p[1]))
+
+
+#### 0. I gruppi sono confrontabili per età e sesso? ####
+# Se i PDAC sono più anziani, una differenza nel biomarcatore potrebbe dipendere (in parte) dall'età.
+dat %>%
+  group_by(group) %>%
+  summarise(n = n(), mean_age = mean(age), sd_age = sd(age), perc_male = 100 * mean(sex == "M"))
+
+# H0: l'età media è uguale nei due gruppi (Welch a coppie, correzione Holm)
+pairwise.t.test(dat$age, dat$group, pool.sd = FALSE, p.adjust.method = "holm")
+
+# H0: sesso e diagnosi sono indipendenti (il sesso è categorico: chi-quadro, non t-test)
+chisq.test(table(dat$group, dat$sex))
+
+
+#### 1. Test non aggiustati: H0: media(gruppo A) = media(gruppo B) ####
+# Welch t-test: NON assume varianze uguali (le nostre SD sono molto diverse fra i gruppi).
+# Bilaterale: H1 è "le medie sono diverse", in qualsiasi direzione.
+# conf.level = 1 - 0.05/9: intervalli corretti per 9 confronti (Bonferroni), usati nel grafico.
+n_tests <- length(biomarkers) * length(pairs_list)
+conf    <- 1 - 0.05 / n_tests
+
+unadjusted <- do.call(rbind, lapply(biomarkers, function(b) {
+  y <- dat[[paste0(b, "_Norm")]]
+  do.call(rbind, lapply(seq_along(pairs_list), function(i) {
+    a  <- y[dat$group == pairs_list[[i]][1]]
+    z  <- y[dat$group == pairs_list[[i]][2]]
+    tt <- t.test(z, a, conf.level = conf)
+    data.frame(Biomarker = b, Comparison = pair_names[i], Model = "Unadjusted (Welch)",
+               diff = mean(z) - mean(a), low = tt$conf.int[1], high = tt$conf.int[2],
+               p = tt$p.value,
+               p_wilcox = wilcox.test(z, a)$p.value)  # controllo non parametrico
   }))
 }))
 
-# Correzione Holm: con più test insieme, il rischio di falsi positivi cresce.
-# Holm ordina i p-value e applica soglie via via meno severe.
-results$Adjusted_p <- p.adjust(results$Original_p, method = "holm")
-results
 
-# Dati per il boxplot (log2 del rapporto, gruppi diagnostici)
-dati_box <- dataset %>%
-  select(diagnosis_groups, all_of(paste0(bio, "_log2"))) %>%
-  pivot_longer(-diagnosis_groups, names_to = "Biomarker", values_to = "Log2_Value") %>%
-  mutate(Biomarker = sub("_log2", "", Biomarker))
+#### 2. Test aggiustati per età e sesso (modello lineare / ANCOVA) ####
+# biomarcatore = intercetta + diagnosi + età + sesso + errore
+# H0: a parità di età e sesso, la media è uguale nei due gruppi.
+# vcovHC "HC3": errori standard robusti a varianze diverse (stessa logica del Welch).
+models <- lapply(setNames(biomarkers, biomarkers), function(b)
+  lm(reformulate(c("group", "age", "sex"), response = paste0(b, "_Norm")), data = dat))
 
-# Etichette dei bracket: log2FC + p-value Holm + decisione su H0
-# Il fold change è: media del gruppo di arrivo - media del gruppo di partenza
-etichette_fc <- do.call(rbind, lapply(bio, function(b) {
-  l2 <- dati_box$Log2_Value[dati_box$Biomarker == b]
-  g  <- dati_box$diagnosis_groups[dati_box$Biomarker == b]
-  m  <- tapply(l2, g, mean)   # media log2 per gruppo
-  
-  coppie <- data.frame(
-    Biomarker  = b,
-    start      = c("Control", "Benign", "Control"),
-    end        = c("Benign",  "PDAC",   "PDAC"),
-    Comparison = c("No Cancer vs Benign", "Benign vs PDAC", "No Cancer vs PDAC")
-  )
-  coppie$FC <- unname(c(m["Benign"] - m["Control"],
-                        m["PDAC"]   - m["Benign"],
-                        m["PDAC"]   - m["Control"]))
-  
-  # Altezza dei bracket sopra il valore massimo del biomarcatore
-  coppie$y_pos <- max(l2) + c(0.8, 2.2, 3.8)
-  
-  # Aggancio il p-value Holm-corretto
-  coppie$p_adj <- results$Adjusted_p[
-    match(paste(b, coppie$Comparison), paste(results$Biomarker, results$Comparison))
-  ]
-  
-  # Testo del bracket
-  coppie$label <- ifelse(coppie$p_adj < 0.0001, "****",
-                  ifelse(coppie$p_adj < 0.001, "***",
-                  ifelse(coppie$p_adj < 0.01, "**",
-                  ifelse(coppie$p_adj < 0.05, "*", "ns"))))
-  coppie
+# Effetto di età e sesso: H0: coefficiente = 0
+for (b in biomarkers) {
+  cat("\n=====", b, "=====\n")
+  print(lmtest::coeftest(models[[b]], vcov. = sandwich::vcovHC(models[[b]], type = "HC3")))
+}
+
+adjusted <- do.call(rbind, lapply(biomarkers, function(b) {
+  m   <- models[[b]]
+  emm <- emmeans::emmeans(m, "group", vcov. = sandwich::vcovHC(m, type = "HC3"))
+  # "revpairwise" produce: Benign - Control, PDAC - Control, PDAC - Benign
+  ct  <- emmeans::contrast(emm, method = "revpairwise", adjust = "none")
+  res <- as.data.frame(summary(ct, infer = c(TRUE, TRUE), level = conf, adjust = "none"))
+  data.frame(Biomarker = b, Comparison = as.character(res$contrast), Model = "Adjusted (age + sex)",
+             diff = res$estimate, low = res$lower.CL, high = res$upper.CL,
+             p = res$p.value, p_wilcox = NA)
 }))
 
-etichette_fc
 
-# BOXPLOT NULL HYPOTHESIS
-ggplot(dati_box, aes(x = diagnosis_groups, y = Log2_Value, fill = diagnosis_groups)) +
-  geom_boxplot(width = 0.55, alpha = 0.85, outlier.shape = 21, outlier.size = 1.5) +
-  # Rombo bianco: media (usata per il fold change)
-  stat_summary(fun = mean, geom = "point", shape = 23, size = 2,
-               fill = "white", color = "black") +
-  # Bracket con FC, p-value e decisione su H0
-  geom_signif(data = etichette_fc,
-              aes(xmin = start, xmax = end, annotations = label, y_position = y_pos),
-              manual = TRUE, textsize = 4, vjust = 0.3, tip_length = 0.02, inherit.aes = FALSE) +
+#### 3. Correzione per test multipli e tabella finale ####
+# Con 9 test a 0.05 il rischio di almeno un falso positivo è alto: Holm lo controlla.
+# La correzione è fatta separatamente nelle due famiglie di 9 test.
+results <- rbind(unadjusted, adjusted) %>%
+  group_by(Model) %>%
+  mutate(p_holm = p.adjust(p, method = "holm"),
+         p_wilcox_holm = ifelse(is.na(p_wilcox), NA, p.adjust(p_wilcox, method = "holm"))) %>%
+  ungroup() %>%
+  mutate(
+    Decision   = ifelse(p_holm < 0.05, "Reject H0", "Fail to reject H0"),
+    # Da log naturale a log2, per essere coerenti con i vostri boxplot (p-value invariati)
+    log2FC     = diff / log(2),
+    log2FC_low = low  / log(2),
+    log2FC_high = high / log(2),
+    Comparison = factor(Comparison, levels = rev(pair_names)),
+    Model      = factor(Model, levels = c("Unadjusted (Welch)", "Adjusted (age + sex)"))
+  )
+
+print(as.data.frame(results[, c("Biomarker", "Comparison", "Model", "log2FC",
+                                "log2FC_low", "log2FC_high", "p_holm",
+                                "p_wilcox_holm", "Decision")]), digits = 3)
+
+
+#### 4. GRAFICO PRINCIPALE: differenze fra le medie con intervalli di confidenza ####
+# La linea tratteggiata a 0 È l'ipotesi nulla: se l'intervallo la attraversa, non rifiutiamo H0.
+p_forest <- ggplot(results, aes(x = log2FC, y = Comparison, colour = Model, shape = Decision)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey40") +
+  geom_errorbar(aes(xmin = log2FC_low, xmax = log2FC_high), width = 0.2,
+                orientation = "y", position = position_dodge(width = 0.6)) +
+  geom_point(size = 3, fill = "white", position = position_dodge(width = 0.6)) +
+  facet_wrap(~ Biomarker) +
+  scale_colour_manual(values = c("Unadjusted (Welch)" = "#8C8C8C",
+                                 "Adjusted (age + sex)" = "#1F4E9A")) +
+  scale_shape_manual(values = c("Reject H0" = 16, "Fail to reject H0" = 21)) +
+  labs(title = "Pairwise differences between group means",
+       subtitle = "H0: difference = 0 | 95% CI corrected for 9 comparisons | decision: Holm-adjusted p < 0.05",
+       x = "Difference in mean log2(biomarker / creatinine)", y = NULL,
+       colour = NULL, shape = NULL) +
+  theme_bw(base_size = 12) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank(),
+        strip.text = element_text(face = "bold"))
+print(p_forest)
+# ggsave("H0_pairwise_forest.png", p_forest, width = 11, height = 5, dpi = 300)
+
+
+#### 5. ESPLORATIVO: l'effetto della diagnosi è lo stesso in uomini e donne? ####
+# H0: nessuna interazione diagnosi x sesso (le differenze fra gruppi sono uguali in F e M).
+models_int <- lapply(setNames(biomarkers, biomarkers), function(b)
+  lm(reformulate(c("group * sex", "age"), response = paste0(b, "_Norm")), data = dat))
+
+p_int <- sapply(biomarkers, function(b)
+  lmtest::waldtest(models[[b]], models_int[[b]], test = "F",
+                   vcov = function(x) sandwich::vcovHC(x, type = "HC3"))[2, "Pr(>F)"])
+p_int_holm <- p.adjust(p_int, method = "holm")
+data.frame(Biomarker = biomarkers, p_interaction = p_int, p_holm = p_int_holm)
+
+# Medie stimate (a parità di età) per gruppo e sesso
+means_sex <- do.call(rbind, lapply(biomarkers, function(b) {
+  m <- models_int[[b]]
+  e <- as.data.frame(emmeans::emmeans(m, c("group", "sex"),
+                                      vcov. = sandwich::vcovHC(m, type = "HC3")))
+  data.frame(Biomarker = b, group = e$group, sex = e$sex,
+             mean = e$emmean / log(2), low = e$lower.CL / log(2), high = e$upper.CL / log(2))
+}))
+
+lab_int <- setNames(sprintf("%s\ninteraction p (Holm) = %.3f", biomarkers, p_int_holm), biomarkers)
+
+p_sex <- ggplot(means_sex, aes(x = group, y = mean, colour = sex, group = sex)) +
+  geom_line(position = position_dodge(width = 0.25)) +
+  geom_errorbar(aes(ymin = low, ymax = high), width = 0.15, position = position_dodge(width = 0.25)) +
+  geom_point(size = 3, position = position_dodge(width = 0.25)) +
+  facet_wrap(~ Biomarker, scales = "free_y", labeller = labeller(Biomarker = lab_int)) +
+  scale_colour_manual(values = c("F" = "#E07A5F", "M" = "#2B5C8F"), labels = c("Women", "Men")) +
+  labs(title = "Age-adjusted group means by sex", subtitle = "Points: estimated mean, bars: 95% CI",
+       x = NULL, y = "log2(biomarker / creatinine)", colour = NULL) +
+  theme_bw(base_size = 12) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank(),
+        strip.text = element_text(face = "bold"))
+print(p_sex)
+# ggsave("H0_sex_interaction.png", p_sex, width = 11, height = 4.5, dpi = 300)
+
+
+#### 6. GRAFICO: dove entra l'età ####
+# Punti = singoli pazienti; rette = previsioni dello STESSO modello dei punti blu
+# (diagnosi + età + sesso). Le rette sono parallele perché il modello assume che
+# l'effetto dell'età sia uguale nei tre gruppi: la distanza verticale fra due rette
+# è la differenza aggiustata fra quei gruppi.
+points_age <- do.call(rbind, lapply(biomarkers, function(b)
+  data.frame(Biomarker = b, age = dat$age, group = dat$group,
+             value = dat[[paste0(b, "_Norm")]] / log(2))))
+
+lines_age <- do.call(rbind, lapply(biomarkers, function(b) {
+  # ogni retta copre solo le età realmente osservate in quel gruppo
+  grid <- do.call(rbind, lapply(levels(dat$group), function(g) {
+    r <- range(dat$age[dat$group == g])
+    expand.grid(group = g, age = seq(r[1], r[2]), sex = levels(dat$sex))
+  }))
+  grid$value <- predict(models[[b]], newdata = grid) / log(2)
+  # media fra donne e uomini (stesso peso, come in emmeans)
+  out <- aggregate(value ~ group + age, data = grid, FUN = mean)
+  out$Biomarker <- b
+  out
+}))
+lines_age$group <- factor(lines_age$group, levels = levels(dat$group))
+
+p_age <- ggplot(points_age, aes(x = age, y = value, colour = group)) +
+  geom_point(alpha = 0.3, size = 1.2) +
+  geom_line(data = lines_age, linewidth = 1.3) +
   facet_wrap(~ Biomarker, scales = "free_y") +
-  scale_y_continuous(expand = expansion(mult = c(0.05, 0.25))) +
-  scale_x_discrete(labels = c("1: Control" = "Control",
-                              "2: Benign" = "Benign",
-                              "3: PDAC" = "PDAC")) +
-  scale_fill_manual(values = c("#50C878", "#B284BE", "#FE0000")) +
-  labs(
-    title = "Test Null Hypothesis (H0)",
-    subtitle = "ns p < 0.05, **** p < 0.0001",
-    x = "", y = "Expression Levels (Log2)"
-  ) +
-  theme_minimal(base_size = 12) +
-  theme(legend.position = "none",
-        plot.title = element_text(face = "bold", hjust = 0.5),
-        plot.subtitle = element_text(hjust = 0.5, color = "gray40"),
-        panel.grid.major.x = element_blank(),
-        strip.text = element_text(face = "bold", size = 10),
-        axis.text.x = element_text( hjust = 0.5, face = "bold")
-  )
-
-# Test unilaterale (ipotesi direzionale: media PDAC > Control)
-# Ha più potenza del bilaterale, ma va dichiarato PRIMA di guardare i dati.
-# Il p-value non è corretto con Holm: se lo usate nella presentazione, dichiaratelo.
-lapply(bio, function(b) {
-  x <- dataset[[paste0(b, "_Norm")]]
-  t.test(x[dataset$diagnosis == 3], x[dataset$diagnosis == 1], alternative = "greater")
-})
+  scale_colour_manual(values = c("Control" = "#2E9E5B", "Benign" = "#8E5BA6", "PDAC" = "#D7191C")) +
+  labs(title = "Biomarker levels by age and diagnosis",
+       subtitle = "Lines: linear model adjusted for age and sex (common age slope)",
+       x = "Age (years)", y = "log2(biomarker / creatinine)", colour = NULL) +
+  theme_bw(base_size = 12) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank(),
+        strip.text = element_text(face = "bold"))
+print(p_age)
+# ggsave("H0_age.png", p_age, width = 11, height = 4.8, dpi = 300)
 
 
-###### PER LA PRESENTAZIONE DEL DATASET: SESSO E ETÀ ######
-# Percentuale maschi/femmine (totale)
-sex_tab <- dataset %>%
-  count(Sex) %>%
-  mutate(perc = n / sum(n) * 100)
 
-ggplot(sex_tab, aes(x = Sex, y = perc, fill = Sex)) +
-  geom_col(width = 0.55) +
-  geom_text(aes(label = sprintf("%.1f%%\n(n = %d)", perc, n)), 
-            vjust = -0.3, 
-            fontface = "bold",
-            size = 4) +
-  scale_fill_manual(values = c("Women" = "#e07a5f", "Men" = "#2b5c8f")) +
-  scale_y_continuous(limits = c(0, 62), expand = c(0,0)) +
-  labs(title = "Sex Distribution", 
-       subtitle = paste0("Total sample: N = ", sum(sex_tab$n)),
-       x = NULL, y = NULL) +
-  theme_minimal(base_size = 13) +
-  theme(legend.position = "none",
-        plot.title = element_text(face = "bold", hjust = 0.5),
-        plot.subtitle = element_text(hjust = 0.5, color = "gray40"),
-        panel.grid.major.x = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.text.y = element_blank(),
-        axis.text.x = element_text(face = "bold", size = 12)
-        )
+### other stuff ###
 
+### LINEAR MODEL PER CIASCUN BIOMARCATORE  ###
+#odello <- lm(log(Valore) ~ Diagnosi + Eta + Sesso, data = df)
 
-# Percentuale maschi/femmine divisa per diagnosi
-# Ragionamento: calcolo la percentuale DENTRO ogni gruppo (somma = 100% per gruppo)
-sex_diag <- dataset %>%
-  group_by(diagnosis_groups, Sex) %>%
-  summarise(n = n(), .groups = "drop") %>%
-  group_by(diagnosis_groups) %>%
-  mutate(perc = n / sum(n) * 100)
+### LINEAR MODEL MULTIVARIATE CASE (INCLUDE ALL THE THREE BIOMARKERS) ###
+#Quando trasformi i biomarcatori con log(Biomarker), spesso la loro distribuzione diventa normale. In questo caso, lm() è esatto, più veloce e più semplice da interpretare.
+#modello_multi <- lm(
+#cbind(log(Biomarker1), log(Biomarker2), log(Biomarker3)) ~ Diagnosi + age + sex,
+#data = df
+#)
 
-ggplot(sex_diag, aes(x = diagnosis_groups, y = perc, fill = Sex)) +
-  geom_col(width = 0.7) +
-  geom_text(aes(label = sprintf("%.0f%%", perc)),
-            position = position_stack(vjust = 0.5), size = 4.5, color = "white", fontface = "bold") +
-  scale_fill_manual(values = c("Women" = "#e07a5f", "Men" = "#2b5c8f"),
-                    labels = c("Woman" = "Women", "Man" = "Men"),
-                    name = NULL) +
-  scale_x_discrete(labels = c("1: Control" = "Control",
-                              "2: Benign" = "Benign",
-                              "3: PDAC" = "PDAC")) +
-  labs(title = "Sex distribution by diagnosis", 
-       subtitle = "Percentage of male and female patients within each diagnostic group",
-       x = NULL, y = NULL) +
-  theme_minimal(base_size = 12) +
-  theme(legend.position = "top",
-        plot.title = element_text(face = "bold", hjust = 0.5),
-        plot.subtitle = element_text(hjust = 0.5, color = "gray40"),
-        panel.grid.major.x = element_blank(),
-        strip.text = element_text(face = "bold", size = 10),
-        axis.text.y = element_blank(), 
-        axis.text.x = element_text( hjust = 0.5, face = "bold"))
+#### @claudio tenendo la diagnosi come response #SICCOME I NOSTRI TRE LIVELLI SONO ORDINATI SEGUENDO LA PROGESSIONE DI GRAVITA' DELLA MALATTIA
 
-# Età: istogramma complessivo
-summary(dataset$age)
-sd(dataset$age)
-IQR(dataset$age)
+# 1. Imposta Diagnosi come fattore ORDINATO (dal livello più lieve al più grave)
+#Impostando l'ordine esatto Control < Intermedio < Maligno, ogni Odds Ratio maggiore di 1 indicherà un aumento del rischio di progressione verso la malignità.
+library(MASS)
+install.packages("car")
+library(car)
+install.packages("brant")
+library(brant)
 
-ggplot(dataset, aes(x = age)) +
-  geom_histogram(binwidth = 5, fill = "darkblue", color = "white", boundary = 0) +
-  geom_vline(aes(xintercept = median(age, na.rm = TRUE)),
-             color = "red", linetipe = "dashed",  size = 1) +
-  scale_x_continuous(breaks = seq(10, 100, by = 10)) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
-  labs(title = "Age Distribution", 
-       subtitle = "Red dashed line indicates median age",
-       x = "Age (years)", y = "Number of Samples") +
-  theme_minimal(base_size = 12) +
-  theme(
-    plot.title = element_text(face = "bold", hjust = 0.5),
-    plot.subtitle = element_text(hjust = 0.5, color = "gray40"),
-    panel.grid.minor = element_blank()
-  )
+# Nota: standardizzare i biomarcatori (scale) rende gli OR confrontabili tra loro!
 
-# Età divisa per diagnosi 
-mediane_gruppi <- dataset %>%
-  group_by(diagnosis_groups) %>%
-  summarise(mediana = median(age, na.rm = TRUE))
+clinical_model <- polr(
+  diagnosis ~ scale(LYVE1_Norm) + scale(REG1B_Norm) + scale(TFF1_Norm) + age + sex,
+  data = dataset,
+  Hess = TRUE
+)
 
-ggplot(dataset, aes(x = age, fill = diagnosis_groups)) +
-  geom_histogram(binwidth = 5, color = "white", alpha = 0.9) +
-  geom_vline(
-    data = mediane_gruppi,
-    aes(xintercept = mediana),
-    color = "black", linetype = "dashed", linewidth = 0.8
-  ) +
-  facet_wrap(~ diagnosis_groups) +
-  scale_fill_manual(values = c("#50C878", "#B284BE", "#FE0000")) +
-  labs(title = "Age Distribution by Diagnosis", 
-       subtitle = "Dashed vertical lines indicate median age per group",
-       x = "Age (years)", 
-       y = "Number of Samples") +
-  theme_minimal(base_size = 12) +
-  theme(legend.position = "none",
-        plot.title = element_text(face = "bold", hjust = 0.5),
-        plot.subtitle = element_text(hjust = 0.5, color = "gray40"),
-        strip.text = element_text(face = "bold", size = 11),
-        panel.grid.minor = element_blank())
+# 3. Significatività di ogni predittore
+#Anova(clinical_model, type = "III")
 
-# Tabella riassuntiva per gruppo: numerosità, media, mediana, sd
-dataset %>%
-  group_by(diagnosis_groups) %>%
-  summarise(n = n(), media = mean(age), mediana = median(age),
-            sd = sd(age), .groups = "drop")
-
-
-##### BOXPLOT PER DIAGNOSI (E STADIO) x SESSO x ETÀ, CON FOLD CHANGE #####
-# Obiettivo: confrontare i biomarcatori tra Control, Benign e i vari stadi PDAC,
-# tenendo separati sesso ed età.
-# Output: (3.3) grafico principale gruppo x sesso con log2FC;
-#         (3.4) grafico di controllo gruppo x sesso divisi per fascia di età;
-#         (3.5) tabella di fold change; (3.6) numerosità per cella.
-
-# Dati in formato lungo: una riga per campione e biomarcatore ----
-dati3 <- dataset %>%
-  select(sample_id, diagnosis_stages, Sex, Age, all_of(paste0(bio, "_log2"))) %>%
-  pivot_longer(all_of(paste0(bio, "_log2")),
-               names_to = "Biomarker", values_to = "Log2_Value") %>%
-  mutate(Biomarker = sub("_log2", "", Biomarker))
-
-# Fold change rispetto al Control DELLO STESSO SESSO ----
-# Ragionamento: confrontare maschi PDAC con femmine Control mescolerebbe
-# l'effetto del sesso con quello della malattia.
-media_cella <- dati3 %>%
-  group_by(Biomarker, Sex, diagnosis_stages) %>%
-  summarise(media = mean(Log2_Value), n = n(), .groups = "drop")
-
-ctrl_sex <- media_cella %>%
-  filter(diagnosis_stages == "Control") %>%
-  select(Biomarker, Sex, media_ctrl = media)
-
-fc_sex <- media_cella %>%
-  left_join(ctrl_sex, by = c("Biomarker", "Sex")) %>%
-  mutate(log2FC = media - media_ctrl)
-
-# 3.3 GRAFICO PRINCIPALE: gruppi x sesso, con log2FC
-# Posizione delle etichette FC: sopra il massimo di ogni biomarcatore
-ymax <- dati3 %>%
-  group_by(Biomarker) %>%
-  summarise(y_top = max(Log2_Value, na.rm = TRUE) + 0.5, .groups = "drop")
-
-fc_plot <- fc_sex %>%
-  filter(diagnosis_stages != "Control") %>%     # il Control è il riferimento
-  left_join(ymax, by = "Biomarker")
-
-ggplot(dati3, aes(x = diagnosis_stages, y = Log2_Value, fill = Sex)) +
-  geom_boxplot(
-    position = position_dodge(0.8), 
-    width = 0.7, 
-    alpha = 0.9,
-    outlier.size = 0.8) +
-  # Etichette FC allineate ai boxplot grazie a position_dodge
-  geom_text(data = fc_plot,
-            aes(x = diagnosis_stages, y = y_top, label = sprintf("%+.2f", log2FC), color = Sex, group = Sex),
-            position = position_dodge(0.8), 
-            size = 2.5, 
-            fontface = "bold",
-            vjust = 0,
-            inherit.aes = FALSE) +
-  facet_wrap(~ Biomarker, scales = "free_y") +
-  scale_y_continuous(expand = expansion(mult = c(0.05, 0.15))) +
-  scale_fill_manual(values = c("Women" = "#e07a5f", "Men" = "#2b5c8f")) +
-  scale_color_manual(values = c("Women" = "#B84A32", "Men" = "#256678"), guide = "none") +
-  labs(
-    title = "Biomarkers expression by diagnosis and sex",
-    subtitle = "Labels = log2FC vs sex-matched Control",
-    x = NULL, 
-    y = (expression(Log[2]("Biomarker / Creatinine"))),
-    fill = "Sex"
-  ) +
-  theme_minimal(base_size = 11) +
-  theme(
-    strip.text = element_text(face = "bold", size = 12),
-    axis.text.x = element_text(angle = 45, hjust = 1, face = "bold"),
-    panel.grid.major.x = element_blank(),
-    panel.grid.minor = element_blank(),
-    panel.spacing = unit(1.2, "lines"),
-    legend.position = "top",
-    legend.justification = "left",
-  )
-
-# 3.4 GRAFICO DI CONTROLLO: gruppi x sesso, divisi per fascia di età
-# Serve a verificare che la differenza non dipenda solo dall'età: 
-# se il PDAC sembra più alto solo nella fascia >70, il segnale è sospetto.
-ggplot(dati3, aes(x = diagnosis_stages, y = Log2_Value, fill = Sex)) +
-  geom_boxplot(
-    position = position_dodge(0.8), 
-    width = 0.7, 
-    alpha = 0.85,
-    outlier.shape = NA) +
-  geom_point(
-    aes(color = Sex),
-    position = position_jitterdodge(jitter.width = 0.15, dodge.width = 0.8),
-    size = 1.2,
-    alpha = 0.65,
-    show.legend = FALSE
-  ) + 
-  facet_grid(Biomarker ~ Age, scales = "free_y") +
-  scale_fill_manual(values = c("Women" = "#e07a5f", "Men" = "#2b5c8f")) +
-  scale_color_manual(values = c("Women" = "#9e4731", "Men" = "#1a3b5c")) +
-  labs(title = "Biomarkers by diagnosis, sex and age",
-       x = NULL, 
-       y = (expression(Log[2]("Biomarker / Creatinine"))),
-       fill = "Sex") +
-  theme_minimal(base_size = 11) +
-  theme(
-    strip.text = element_text(face = "bold", size = 11),
-    axis.text.x = element_text(angle = 45, hjust = 1, face = "bold"),
-    panel.grid.major.x = element_blank(),
-    panel.grid.minor = element_blank(),
-    panel.spacing = unit(1, "lines"),
-    legend.position = "top",
-    legend.justification = "left"
-  )
-
-# 3.5 Tabella dei fold change (da riportare nella relazione) 
-fc_sex %>%
-  filter(diagnosis_stages != "Control") %>%
-  select(Biomarker, Sex, diagnosis_stages, media, media_ctrl, log2FC, n) %>%
-  arrange(Biomarker, Sex, diagnosis_stages)
-
-# 3.6 Numerosità per cella: controllo fondamentale
-# Gruppi con pochi campioni danno fold change instabili: non trarre conclusioni forti da loro
-dati3 %>%
-  distinct(sample_id, diagnosis_stages, Sex, Age) %>%
-  count(diagnosis_stages, Sex, Age) %>%
-  pivot_wider(names_from = Age, values_from = n, values_fill = 0)
-
-# Per salvare i grafici come file (decommentare se servono):
-# ggsave("boxplot_H0.png", width = 10, height = 5, dpi = 300)
-# ggsave("gruppo_sesso_con_FC.png", width = 10, height = 6, dpi = 300)
-# ggsave("controllo_eta.png", width = 10, height = 8, dpi = 300)
+# 4. Odds Ratio (OR) per aumento di 1 Deviazione Standard di ciascun biomarcatore
+OR_clinici <- exp(cbind(OR = coef(clinical_model), confint(clinical_model)))
+print(round(OR_clinici, 3))
