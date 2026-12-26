@@ -964,7 +964,44 @@ p_age <- ggplot(points_age, aes(x = age, y = value, colour = group)) +
 print(p_age)
 # ggsave("H0_age.png", p_age, width = 11, height = 4.8, dpi = 300)
 
+# ALTERNATIVA alla sezione 6: boxplot per fascia d'età (richiede "dat" e "biomarkers" del blocco sopra)
+# Stesse fasce di yasmin_script.R: fino a 60, 61-70, oltre 70 anni.
+# È un grafico DESCRITTIVO: il test aggiustato per età resta quello del modello lineare.
+# ALTERNATIVA alla sezione 6: boxplot per fascia d'età (richiede "dat" e "biomarkers" del blocco sopra)
+# Stesse fasce di yasmin_script.R: fino a 60, 61-70, oltre 70 anni.
+# È un grafico DESCRITTIVO: il test aggiustato per età resta quello del modello lineare.
+age_long <- do.call(rbind, lapply(biomarkers, function(b)
+  data.frame(Biomarker = b, group = dat$group,
+             age_band = cut(dat$age, breaks = c(0, 60, 70, Inf),
+                            labels = c("\u226460", "61-70", ">70")),
+             value = dat[[paste0(b, "_Norm")]] / log(2))))
 
+# Calcoliamo noi le 5 statistiche di ogni box (stessa regola di Tukey, 1.5 * IQR):
+# così gli outlier non vengono disegnati e l'asse y si adatta ai soli baffi.
+# I dati NON vengono modificati: mediane e quartili usano tutti i campioni.
+box_stats <- do.call(rbind, lapply(
+  split(age_long, list(age_long$Biomarker, age_long$group, age_long$age_band), drop = TRUE),
+  function(d) {
+    s <- boxplot.stats(d$value)$stats
+    data.frame(Biomarker = d$Biomarker[1], group = d$group[1], age_band = d$age_band[1],
+               ymin = s[1], lower = s[2], middle = s[3], upper = s[4], ymax = s[5])
+  }))
+
+p_age_box <- ggplot(box_stats, aes(x = age_band, fill = group)) +
+  geom_boxplot(aes(ymin = ymin, lower = lower, middle = middle, upper = upper, ymax = ymax),
+               stat = "identity", width = 0.7, position = position_dodge(0.8)) +
+  facet_wrap(~ Biomarker, scales = "free_y") +
+  scale_fill_manual(values = c("Control" = "#50C878", "Benign" = "#B284BE", "PDAC" = "#FE0000")) +
+  labs(title = "Biomarker levels by age band and diagnosis",
+       subtitle = "Outliers not shown",
+       x = "Age (years)", y = "log2(biomarker / creatinine)", fill = NULL) +
+  theme_bw(base_size = 12) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank(),
+        panel.grid.major.x = element_blank(), strip.text = element_text(face = "bold"))
+print(p_age_box)
+# ggsave("H0_age_boxplot.png", p_age_box, width = 11, height = 4.8, dpi = 300)
+# ggsave("H0_age_boxplot.png", p_age_box, width = 11, height = 4.8, dpi = 300)
+                                    
 
 ### other stuff ###
 
